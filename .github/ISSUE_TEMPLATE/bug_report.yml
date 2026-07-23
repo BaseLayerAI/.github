@@ -1,0 +1,43 @@
+name: Bug report
+description: Something is wrong in the code, docs, or setup flow (for a failing scheduled run, use "Agent failure" instead).
+title: "[bug]: "
+labels: ["bug"]
+body:
+  - type: input
+    id: repo
+    attributes:
+      label: Repo / component
+      placeholder: "email-triage-agent — classifier"
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, what you got instead.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. cp .env.example .env, set ...
+        2. npm run ...
+        3. observe ...
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, runtime version (Node/Python), and how you run the agent.
+      placeholder: "macOS 15, Node 20.11, manual run"
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant output (redacted)
+      description: Error messages or logs. Redact secrets and personal data.
+      render: text

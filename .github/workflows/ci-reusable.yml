@@ -1,0 +1,96 @@
+# Org-wide reusable CI. Each repo calls this from a three-line ci.yml stub:
+#
+#   jobs:
+#     ci:
+#       uses: BaseLayerAI/.github/.github/workflows/ci-reusable.yml@main
+#
+# Detects the stack (Node / Python / shell) and runs the matching jobs.
+# Only the Node build step is a hard gate; lint/typecheck/test report but
+# do not block, since not every agent repo defines them.
+
+name: ci-reusable
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  detect:
+    runs-on: ubuntu-latest
+    outputs:
+      node: ${{ steps.detect.outputs.node }}
+      python: ${{ steps.detect.outputs.python }}
+      shell: ${{ steps.detect.outputs.shell }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: detect
+        name: Detect stack
+        run: |
+          if [ -f package.json ]; then
+            echo "node=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "node=false" >> "$GITHUB_OUTPUT"
+          fi
+          if [ -f pyproject.toml ] || [ -f requirements.txt ]; then
+            echo "python=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "python=false" >> "$GITHUB_OUTPUT"
+          fi
+          if find . -path ./.git -prune -o -path ./node_modules -prune -o -name '*.sh' -print -quit | grep -q .; then
+            echo "shell=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "shell=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  node:
+    needs: detect
+    if: needs.detect.outputs.node == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install dependencies
+        run: npm ci || npm install
+      - name: Lint
+        run: npm run lint --if-present
+        continue-on-error: true
+      - name: Typecheck
+        run: npm run typecheck --if-present
+        continue-on-error: true
+      - name: Build
+        run: npm run build --if-present
+      - name: Test
+        run: npm test --if-present
+        continue-on-error: true
+
+  python:
+    needs: detect
+    if: needs.detect.outputs.python == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install ruff
+        run: pip install ruff
+      - name: Lint
+        run: ruff check .
+        continue-on-error: true
+      - name: Compile check
+        run: python -m compileall .
+
+  shell:
+    needs: detect
+    if: needs.detect.outputs.shell == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: shellcheck
+        run: |
+          find . -path ./.git -prune -o -path ./node_modules -prune -o -name '*.sh' -print0 \
+            | xargs -0 -r shellcheck --severity=error

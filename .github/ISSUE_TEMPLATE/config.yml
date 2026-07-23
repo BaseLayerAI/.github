@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: BaseLayer site
+    url: https://baselayer.netlify.app
+    about: Overview of the BaseLayer agents and what each one does.
